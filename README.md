@@ -158,12 +158,44 @@ adaptive arm needs **no extra rollouts**, because it reuses the GRPO samples.
 * The adaptive arm starts from the n = 16 posterior, and its decay (0.5) and floor (0.02) were not tuned.
 * Steps-to-target has 10-step resolution.
 
-## Reproduce
+## Use it on your own model and data
+
+The `rlsignal` library is general: any tasks, any policy, any reward.
+
+```bash
+pip install "rlsignal[hf] @ git+https://github.com/muhamedfawzan-beep/signal-aware-grpo"
+rlsignal profile --model Qwen/Qwen2.5-0.5B-Instruct --dataset gsm8k --limit 1000 --n 4 --out profile/
+```
+
+```python
+from rlsignal.profiler import profile          # or profile_counts(ids, k, n) for rollouts you already have
+from rlsignal.policies import HFPolicy          # VLLMPolicy, or CallablePolicy for an API
+report = profile(HFPolicy.from_pretrained(name), tasks, reward_fn, n=4, group=8)
+print(report.summary_text())                    # live-group share with credible intervals
+keep = report.select(fraction=0.3)              # task ids worth training on
+```
+
+Signal-aware sampling as a drop-in for TRL's `GRPOTrainer` (tested with TRL 1.20). It reuses the rewards TRL
+already computes, so it costs **no extra rollouts**:
+
+```python
+from rlsignal.integrations.trl import SignalAwareGRPOTrainer, SignalTracker
+dataset = dataset.add_column("task_index", list(range(len(dataset))))
+tracker = SignalTracker.from_report(report, num_generations=8)   # or SignalTracker.uninformed(len(dataset), 8)
+trainer = SignalAwareGRPOTrainer(model=..., args=GRPOConfig(..., num_generations=8),
+                                 reward_funcs=tracker.wrap(my_reward), train_dataset=dataset, tracker=tracker)
+```
+
+The tracker logs `signal/live_groups` and `signal/pool_mean_p_live` next to TRL's own metrics.
+[`notebooks/gsm8k_signal_grpo.ipynb`](notebooks/gsm8k_signal_grpo.ipynb) runs the full comparison on GSM8K
+with Qwen2.5-0.5B on a free Colab GPU.
+
+## Reproduce the toy experiment
 
 ```bash
 uv venv --python 3.12 && uv pip install torch numpy scipy matplotlib pytest
 export PYTHONPATH=.
-.venv/bin/python -m pytest -q tests          # unit tests (7)
+.venv/bin/python -m pytest -q tests          # unit tests + a TRL end-to-end test (20)
 .venv/bin/python scripts/pretrain.py         # warm-start + data splits   (~3 min)
 .venv/bin/python scripts/measure.py          # score pool, fit Beta mixture (~2 min)
 ./scripts/run_all.sh                         # 4 arms x 3 seeds          (~55 min, 10 cores)
@@ -174,6 +206,12 @@ export PYTHONPATH=.
 
 ```
 rlsignal/
+  interfaces.py  Task, Policy and RewardFn: the general interfaces
+  profiler.py    profile() / profile_counts() -> SignalReport (summary, selection, CSV/JSON)
+  policies.py    Hugging Face, vLLM and callable policy backends
+  rewards.py     numeric-answer and exact-match rewards
+  cli.py         `rlsignal profile ...`
+  integrations/trl.py  SignalTracker + SignalAwareGRPOTrainer for TRL
   tasks.py       arithmetic task families, tokenization, exact-match reward
   model.py       0.6M-parameter transformer, sampling
   grpo.py        GRPO update (group-normalized advantage, clipping, optional KL)
@@ -181,5 +219,6 @@ rlsignal/
 scripts/         pretrain → measure → train (run_all.sh) → analyze
 results/         warm-start checkpoint, scores, per-run logs, summary.json
 figures/         the four figures above
-tests/           unit tests, including recovering known Beta parameters
+notebooks/       GSM8K + Qwen2.5-0.5B Colab notebook (built by build_notebook.py, which can also smoke-test it on CPU)
+tests/           unit tests, including recovering known Beta parameters and a TRL end-to-end run
 ```

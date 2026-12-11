@@ -4,8 +4,17 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = ["torch", "numpy", "scipy", "matplotlib"]
 
+[project.optional-dependencies]
+hf = ["transformers>=4.57", "datasets", "accelerate", "peft", "trl>=1.0"]
+vllm = ["vllm"]
+dev = ["pytest"]
+
+[project.scripts]
+rlsignal = "rlsignal.cli:main"
+
 [tool.setuptools]
-packages = ["rlsignal"]
+packages = ["rlsignal", "rlsignal.integrations"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+markers = ["slow: downloads a model and runs TRL end to end"]

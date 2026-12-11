@@ -44,10 +44,20 @@ class BetaMixture:
 
     # ---- fitting -------------------------------------------------------
     @staticmethod
-    def fit(k, n: int, components: int = 1, iters: int = 200, seed: int = 0) -> "BetaMixture":
+    def fit(k, n, components: int = 1, iters: int = 200, seed: int = 0) -> "BetaMixture":
+        """Fit by maximum marginal likelihood (EM).
+
+        ``n`` is the number of samples per task: one integer, or an array when
+        tasks were sampled different numbers of times. Evidence is pooled
+        across tasks either way.
+        """
         k = np.asarray(k, dtype=float)
-        counts = np.bincount(k.astype(int), minlength=n + 1).astype(float)  # sufficient statistic
-        ks = np.arange(n + 1, dtype=float)
+        n_arr = np.broadcast_to(np.asarray(n, dtype=float), k.shape)
+        if np.any(k < 0) or np.any(k > n_arr):
+            raise ValueError("every k must satisfy 0 <= k <= n")
+        # sufficient statistic: how many tasks had each distinct (k, n) pair
+        pairs, counts = np.unique(np.stack([k, n_arr], 1), axis=0, return_counts=True)
+        ks, ns, counts = pairs[:, 0], pairs[:, 1], counts.astype(float)
         rng = np.random.default_rng(seed)
         # spread the starting components over [0, 1]
         mu = (np.arange(components) + 0.5) / components
@@ -55,15 +65,15 @@ class BetaMixture:
         w = np.full(components, 1 / components)
         prev = -np.inf
         for _ in range(iters):
-            logp = np.log(w)[:, None] + _log_bb(ks[None], n, alpha[:, None], beta[:, None])  # [C, n+1]
+            logp = np.log(w)[:, None] + _log_bb(ks[None], ns[None], alpha[:, None], beta[:, None])  # [C, P]
             ll = float(counts @ logsumexp(logp, axis=0))
-            resp = np.exp(logp - logsumexp(logp, axis=0)) * counts                            # [C, n+1]
+            resp = np.exp(logp - logsumexp(logp, axis=0)) * counts                                   # [C, P]
             w = np.clip(resp.sum(1) / counts.sum(), 1e-8, None)
             w /= w.sum()
             for c in range(components):
                 def nll(theta, r=resp[c]):
                     a, b = np.exp(theta)
-                    return -(r @ (betaln(ks + a, n - ks + b) - betaln(a, b)))
+                    return -(r @ (betaln(ks + a, ns - ks + b) - betaln(a, b)))
                 res = minimize(nll, np.log([alpha[c], beta[c]]), method="L-BFGS-B",
                                bounds=[(-7, 7)] * 2)
                 alpha[c], beta[c] = np.exp(res.x)
@@ -72,9 +82,24 @@ class BetaMixture:
             prev = ll
         return BetaMixture(w, alpha, beta)
 
-    def log_likelihood(self, k, n: int) -> float:
+    def log_likelihood(self, k, n) -> float:
         k = np.asarray(k, dtype=float)[:, None]
+        n = np.broadcast_to(np.asarray(n, dtype=float), k.shape[:1])[:, None]
         return float(logsumexp(np.log(self.w) + _log_bb(k, n, self.alpha, self.beta), axis=1).sum())
+
+    @staticmethod
+    def select(k, n, max_components: int = 4, seed: int = 0) -> tuple["BetaMixture", list[dict]]:
+        """Fit 1..max_components mixtures and keep the one with the lowest BIC."""
+        k = np.asarray(k)
+        table, fits = [], {}
+        for c in range(1, max_components + 1):
+            f = BetaMixture.fit(k, n, components=c, seed=seed)
+            ll = f.log_likelihood(k, n)
+            fits[c] = f
+            table.append({"components": c, "loglik": ll,
+                          "bic": -2 * ll + f.n_params() * np.log(len(k))})
+        best = min(table, key=lambda r: r["bic"])["components"]
+        return fits[best], table
 
     def pmf(self, n: int) -> np.ndarray:
         """Predicted distribution of the pass count k in n samples."""
@@ -85,8 +110,9 @@ class BetaMixture:
         return 3 * len(self.w) - 1
 
     # ---- posterior -----------------------------------------------------
-    def posterior(self, k, n: int) -> "Posterior":
+    def posterior(self, k, n) -> "Posterior":
         k = np.asarray(k, dtype=float)[:, None]
+        n = np.broadcast_to(np.asarray(n, dtype=float), k.shape[:1])[:, None]
         logw = np.log(self.w) + _log_bb(k, n, self.alpha, self.beta)
         w = np.exp(logw - logsumexp(logw, axis=1, keepdims=True))
         return Posterior(w, self.alpha + k, self.beta + (n - k))
@@ -164,9 +190,11 @@ class OnlineScores:
         w = self.p_live() + self.floor
         return rng.choice(len(w), size, replace=False, p=w / w.sum())
 
-    def update(self, idx, k) -> None:
+    def update(self, idx, k, n=None) -> None:
+        """Add ``k`` passes out of ``n`` samples (default: one group) per task."""
+        n = self.group if n is None else n
         self.a[idx] = self.decay * self.a[idx] + k
-        self.b[idx] = self.decay * self.b[idx] + (self.group - k)
+        self.b[idx] = self.decay * self.b[idx] + (n - k)
 
 
 # ---- simple estimators of p(1-p) used as baselines ---------------------------
