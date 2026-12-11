@@ -80,7 +80,12 @@ from rlsignal.rewards import completion_text, numeric_match, score_numeric
 
 os.makedirs(OUT, exist_ok=True)
 CUDA = torch.cuda.is_available()
-BF16 = CUDA and torch.cuda.is_bf16_supported()
+# is_bf16_supported() is True on a T4 (emulated); real bf16 needs compute capability 8.0+
+BF16 = CUDA and torch.cuda.get_device_capability()[0] >= 8
+if CUDA and not BF16:
+    # TRL's log-prob kernel uses an fp16/bf16 -> fp32 matmul that pre-Ampere GPUs lack; use its fp32 fallback
+    import trl.kernels.chunked_logprob as _cl, trl.kernels.chunked_divergence as _cd
+    _cl._MM_OUT_DTYPE = _cd._MM_OUT_DTYPE = False
 DTYPE = torch.bfloat16 if BF16 else (torch.float16 if CUDA else torch.float32)
 print("GPU:", torch.cuda.get_device_name(0) if CUDA else "none", "| dtype:", DTYPE)
 torch.manual_seed(SEED)
