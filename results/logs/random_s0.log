@@ -1,0 +1,8 @@
+[random s0] step   50  sampled 0.530  greedy 0.575  live 0.39  143s
+[random s0] step  100  sampled 0.539  greedy 0.566  live 0.27  277s
+[random s0] step  150  sampled 0.538  greedy 0.556  live 0.22  406s
+[random s0] step  200  sampled 0.538  greedy 0.557  live 0.31  525s
+[random s0] step  250  sampled 0.540  greedy 0.555  live 0.25  644s
+[random s0] step  300  sampled 0.543  greedy 0.560  live 0.16  769s
+[random s0] step  350  sampled 0.538  greedy 0.553  live 0.16  887s
+[random s0] step  400  sampled 0.540  greedy 0.550  live 0.17  1007s

@@ -1,0 +1,8 @@
+[signal s2] step   50  sampled 0.544  greedy 0.580  live 0.56  65s
+[signal s2] step  100  sampled 0.546  greedy 0.579  live 0.33  122s
+[signal s2] step  150  sampled 0.540  greedy 0.574  live 0.30  180s
+[signal s2] step  200  sampled 0.533  greedy 0.573  live 0.27  237s
+[signal s2] step  250  sampled 0.525  greedy 0.572  live 0.14  295s
+[signal s2] step  300  sampled 0.525  greedy 0.569  live 0.09  352s
+[signal s2] step  350  sampled 0.517  greedy 0.567  live 0.19  408s
+[signal s2] step  400  sampled 0.507  greedy 0.562  live 0.12  464s

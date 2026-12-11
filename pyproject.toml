@@ -1,0 +1,11 @@
+[project]
+name = "rlsignal"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["torch", "numpy", "scipy", "matplotlib"]
+
+[tool.setuptools]
+packages = ["rlsignal"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

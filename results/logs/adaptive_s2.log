@@ -1,0 +1,8 @@
+[adaptive s2] step   50  sampled 0.539  greedy 0.577  live 0.50  66s
+[adaptive s2] step  100  sampled 0.545  greedy 0.575  live 0.48  123s
+[adaptive s2] step  150  sampled 0.546  greedy 0.578  live 0.48  180s
+[adaptive s2] step  200  sampled 0.548  greedy 0.575  live 0.38  238s
+[adaptive s2] step  250  sampled 0.554  greedy 0.580  live 0.56  296s
+[adaptive s2] step  300  sampled 0.555  greedy 0.576  live 0.30  354s
+[adaptive s2] step  350  sampled 0.555  greedy 0.573  live 0.38  410s
+[adaptive s2] step  400  sampled 0.552  greedy 0.571  live 0.56  466s
