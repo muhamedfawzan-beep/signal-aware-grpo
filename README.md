@@ -22,6 +22,7 @@ runs end to end on a laptop CPU in about an hour.
 | Can we measure that cheaply? | Yes. The Beta-binomial estimate is within **0.02** of a 64-sample reference from just **2 samples per task**. The naive count is off by up to **2.4×**. |
 | Does training on high-signal tasks help? | It reaches 75% of the full gain in **40 steps instead of 80** (2× faster). |
 | Any catch? | A subset chosen once **collapses**: it forgets the skills it stops seeing and its own tasks go dead. Updating the posterior online during training fixes this and keeps **44% vs 24%** of groups live. |
+| Does it carry over to a real model? | Partly. On GSM8K with Qwen2.5-0.5B (TRL, Colab T4) the profile was accurate, but it showed little dead weight (53% live, 0% always pass), and signal-aware sampling gave **no measurable gain** (45.7% vs 45.0% test accuracy, 64.5% vs 64.1% live groups). See [section 3](#3-real-model-check-gsm8k-with-qwen25-05b). |
 
 ## Setup
 
@@ -143,6 +144,45 @@ down: the scores are reusable across runs (seeds, hyperparameter sweeps,
 checkpoints), and figure 2 shows n = 4 (a quarter of the cost) already gives a
 calibrated dataset estimate and a strong selection. Once training starts, the
 adaptive arm needs **no extra rollouts**, because it reuses the GRPO samples.
+
+## 3. Real-model check: GSM8K with Qwen2.5-0.5B
+
+The same method on a real model, with TRL's `GRPOTrainer` and LoRA on a free Colab T4
+([notebook](notebooks/gsm8k_signal_grpo.ipynb), numbers in
+[`results/gsm8k_qwen0.5b/summary.json`](results/gsm8k_qwen0.5b/summary.json)): a 1,000-problem
+GSM8K training pool, 300 held-out test problems, group size 8, 16 prompts per step, 100 steps per arm.
+
+**Profile (4 samples per problem, 5 minutes).** Mean pass rate 14% at temperature 1, **53%** of groups
+live [51%, 55%], 19% of problems always fail and **none** always pass. The first training batches
+matched the prediction (14% predicted pass rate vs 17–20% reward at step 1).
+
+**Training.** No measurable difference:
+
+| | uniform | signal-aware |
+|---|---|---|
+| Test accuracy (greedy), steps 0 → 20 → 40 → 60 → 80 → 100 | 28.0 → 35.7 → 44.7 → 45.0 → 41.3 → **45.0%** | 28.0 → 37.0 → 40.3 → 42.0 → 45.3 → **45.7%** |
+| Share of groups that gave a gradient | 64.1% | 64.5% |
+| Wall-clock | 69.5 min | 69.2 min |
+
+The gaps between arms (at most 4 points) are within noise: the same-seed uniform arm,
+run twice, differed by up to 4.3 points at the same step, and 300 test problems give a
+standard error of about 3 points.
+
+**Why no gain here, unlike the toy.** The profile already says so before any training:
+
+* **Little dead weight to remove.** The toy pool was 67% dead; this one is about 47% dead
+  before training and 36% during it, and none of it is "always pass".
+* **4 samples cannot rule a problem out.** With a Beta(0.68, 4.1) prior, a 0/4 problem
+  could still have *p* ≈ 0.1, which gives a live group of 8 57% of the time, so the
+  posterior keeps sampling it. The always-fail share is what the sampler could skip, and it is only 19%.
+* **Too few revisits to learn online.** 100 steps × 16 prompts sees each problem about 1.6
+  times, so the online posterior barely moves.
+
+So the useful result here is the **diagnostic**: a 5-minute profile predicted that this
+dataset–model pair had little to gain from signal-aware sampling, and training confirmed it.
+The sampler should pay off where the profile shows a large dead share, for example a stronger
+model on GSM8K (many always-pass problems) or a pool that mixes easy and very hard problems.
+That has not been tested yet.
 
 ## Notes and limitations
 

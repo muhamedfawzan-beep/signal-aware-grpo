@@ -1,0 +1,23 @@
+{
+  "setup": {"model": "Qwen/Qwen2.5-0.5B-Instruct", "dataset": "GSM8K train (1,000-problem pool), test (300 problems)",
+            "gpu": "Colab T4, fp16", "lora_r": 16, "group": 8, "prompts_per_step": 16, "steps": 100, "lr": 2e-05,
+            "max_completion_length": 256, "profile_samples_per_task": 4, "seed": 0, "trl": "1.20"},
+  "profile": {"minutes": 5.3, "live_group_share": {"mean": 0.528, "lo": 0.512, "hi": 0.545},
+              "share_always_fail": {"mean": 0.194, "lo": 0.171, "hi": 0.217}, "share_always_pass": 0.0,
+              "mean_pass_rate": {"mean": 0.142, "lo": 0.135, "hi": 0.149},
+              "prior": {"components": 1, "alpha": 0.677, "beta": 4.092}},
+  "test_accuracy_greedy": {
+    "signal-aware": [[0, 0.28], [20, 0.37], [40, 0.4033], [60, 0.42], [80, 0.4533], [100, 0.4567]],
+    "uniform": [[0, 0.28], [20, 0.3567], [40, 0.4467], [60, 0.45], [80, 0.4133], [100, 0.45]],
+    "uniform_earlier_run_same_seed": [[0, 0.28], [20, 0.40], [40, 0.427], [60, 0.423], [80, 0.417], [100, 0.457]]
+  },
+  "live_group_share_during_training": {
+    "signal-aware": {"steps_1_50": 0.691, "steps_51_100": 0.599, "all": 0.645},
+    "uniform": {"steps_1_50": 0.685, "steps_51_100": 0.597, "all": 0.641}
+  },
+  "mean_train_reward": {
+    "signal-aware": {"steps_1_50": 0.494, "steps_51_100": 0.645},
+    "uniform": {"steps_1_50": 0.423, "steps_51_100": 0.588}
+  },
+  "train_minutes": {"signal-aware": 69.2, "uniform": 69.5}
+}
