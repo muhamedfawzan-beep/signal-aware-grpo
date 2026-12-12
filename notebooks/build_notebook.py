@@ -33,7 +33,8 @@ md("""
 3. **Compare**: held-out GSM8K accuracy against training steps, and the share of groups that produce a gradient.
 
 Runtime → Change runtime type → **GPU** (a T4 works), then Runtime → Run all.
-Takes about 2 to 3 hours on a T4 with the default settings; set `STEPS` lower for a quicker run.
+Takes about 2.5 hours on a T4 with the default settings; set `STEPS` lower for a quicker run. Free Colab can end
+long sessions, so each arm prints its results as soon as it finishes.
 """)
 
 code("""
@@ -57,7 +58,7 @@ LR = 2e-5
 MAX_NEW = 256
 EVAL_N = 300           # held-out GSM8K test problems
 EVAL_EVERY = 20
-ARMS = ["uniform", "signal-aware"]
+ARMS = ["signal-aware", "uniform"]
 USE_VLLM = False       # True only on GPUs vLLM supports well (L4, A100); T4 uses transformers
 SEED = 0
 OUT = "results"
@@ -204,6 +205,12 @@ def run(arm):
     result = {"arm": arm, "evals": evals, "train_minutes": (time.time() - t0) / 60,
               "history": [h for h in trainer.state.log_history if "step" in h]}
     json.dump(result, open(f"{OUT}/{arm}.json", "w"))
+    # printed so the numbers survive a Colab disconnect (the runtime's files do not)
+    compact = {"arm": arm, "evals": [(e["step"], round(e["test_acc"], 4)) for e in evals],
+               "train_minutes": round(result["train_minutes"], 1),
+               "live": [round(1 - h["frac_reward_zero_std"], 3) for h in result["history"] if "frac_reward_zero_std" in h],
+               "reward": [round(h["reward"], 3) for h in result["history"] if "reward" in h]}
+    print("ARM_JSON_START" + json.dumps(compact) + "ARM_JSON_END")
     del trainer; gc.collect(); torch.cuda.empty_cache() if CUDA else None
     return result
 
