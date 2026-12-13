@@ -21,7 +21,7 @@ def code(s, colab_only=False):
 
 
 md("""
-# Signal-aware GRPO on GSM8K with Qwen2.5-0.5B
+# Signal-aware GRPO on GSM8K with Qwen2.5
 
 [Repository](https://github.com/muhamedfawzan-beep/signal-aware-grpo)
 
@@ -33,7 +33,7 @@ md("""
 3. **Compare**: held-out GSM8K accuracy against training steps, and the share of groups that produce a gradient.
 
 Runtime → Change runtime type → **GPU** (a T4 works), then Runtime → Run all.
-Takes about 2.5 hours on a T4 with the default settings; set `STEPS` lower for a quicker run. Free Colab can end
+Takes about 3 hours on a T4 with the default settings; set `STEPS` lower for a quicker run. Free Colab can end
 long sessions, so each arm prints its results as soon as it finishes.
 """)
 
@@ -48,17 +48,18 @@ import sys; sys.path.insert(0, "signal-aware-grpo")
 code("""
 # ---- settings -----------------------------------------------------------------
 SMOKE = globals().get("SMOKE", False)       # set by the local test only
-MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
-POOL = 1000            # GSM8K training problems in the RL pool
-PROFILE_N = 4          # samples per problem for profiling
+MODEL = "Qwen/Qwen2.5-1.5B-Instruct"  # the 0.5B run is in results/gsm8k_qwen0.5b (POOL=1000, PROFILE_N=4, STEPS=100)
+POOL = 600             # GSM8K training problems in the RL pool
+PROFILE_N = 8          # samples per problem for profiling
 G = 8                  # GRPO group size
-STEPS = 100            # optimizer steps per arm
+STEPS = 60             # optimizer steps per arm
 PROMPTS_PER_STEP = 16  # 16 prompts x 8 completions = 128 rollouts per step
 LR = 2e-5
 MAX_NEW = 256
 EVAL_N = 300           # held-out GSM8K test problems
 EVAL_EVERY = 20
 ARMS = ["signal-aware", "uniform"]
+GRAD_CKPT = True       # trades ~30% speed for memory; needed for 1.5B on a T4
 USE_VLLM = False       # True only on GPUs vLLM supports well (L4, A100); T4 uses transformers
 SEED = 0
 OUT = "results"
@@ -190,7 +191,7 @@ def run(arm):
         num_generations=G, max_completion_length=MAX_NEW, temperature=1.0, beta=0.0,
         bf16=BF16, fp16=CUDA and not BF16, use_cpu=not CUDA,
         use_vllm=USE_VLLM, vllm_mode="colocate", vllm_gpu_memory_utilization=0.3,
-        logging_steps=1, save_strategy="no", report_to="none", seed=SEED)
+        gradient_checkpointing=GRAD_CKPT, logging_steps=1, save_strategy="no", report_to="none", seed=SEED)
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
     # the tracker also runs in the uniform arm, but there it only observes
