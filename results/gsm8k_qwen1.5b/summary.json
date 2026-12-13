@@ -1,0 +1,11 @@
+{
+  "setup": {"model": "Qwen/Qwen2.5-1.5B-Instruct", "dataset": "GSM8K train (600-problem pool), test (300 problems)",
+            "gpu": "Colab T4 (free), fp16", "lora_r": 16, "group": 8, "prompts_per_step": 16, "steps": 60, "lr": 2e-05,
+            "max_completion_length": 256, "profile_samples_per_task": 8, "seed": 0, "trl": "1.20"},
+  "profile": {"minutes": 11.2, "live_group_share": 0.772, "share_always_fail": 0.049, "share_always_pass": 0.002,
+              "mean_pass_rate": 0.378},
+  "test_accuracy_greedy": {
+    "signal-aware": [[0, 0.477], [20, 0.62], [40, 0.673], [60, 0.713]],
+    "uniform": "incomplete: the free Colab runtime was shut down at step 26 of 60, before the uniform arm's results were saved"
+  }
+}

@@ -184,6 +184,14 @@ The sampler should pay off where the profile shows a large dead share, for examp
 model on GSM8K (many always-pass problems) or a pool that mixes easy and very hard problems.
 That has not been tested yet.
 
+**A stronger model has even less dead weight.** Profiling Qwen2.5-1.5B-Instruct on 600 GSM8K problems
+(8 samples each, 11 minutes) gives a 38% mean pass rate at temperature 1, **77%** live groups,
+4.9% always fail and 0.2% always pass ([`results/gsm8k_qwen1.5b`](results/gsm8k_qwen1.5b/summary.json)).
+At temperature 1 a stronger model solves more problems *sometimes* rather than *always*, so the
+dead share goes down, not up. The signal-aware arm trained normally (47.7% → 71.3% test accuracy
+in 60 steps), but free Colab shut the runtime down partway through the uniform arm, so there is no
+comparison for this model. Given the profile, a gain of more than about 1.2× in live groups was not possible here.
+
 ## Notes and limitations
 
 * **Toy scale.** The model is tiny and the tasks are synthetic. With a plain warm-start
